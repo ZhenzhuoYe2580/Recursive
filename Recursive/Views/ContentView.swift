@@ -18,6 +18,7 @@ struct ContentView: View {
     @Environment(\.scenePhase)
     private var scenePhase
 
+    @State private var reviewDate = Date()
     @State private var refreshError: String?
 
     var body: some View {
@@ -28,6 +29,10 @@ struct ContentView: View {
 
             Tab("Plan", systemImage: "calendar") {
                 PlanView()
+            }
+
+            Tab("Review", systemImage: "chart.pie") {
+                ReviewView(today: reviewDate)
             }
         }
         .onChange(
@@ -78,6 +83,7 @@ struct ContentView: View {
     }
 
     private func refreshDailyTasks() {
+        reviewDate = Date()
         do {
             let service = DailyTaskService(
                 modelContext: modelContext
