@@ -107,10 +107,8 @@ struct PlanView: View {
                 taskRow(task)
             }
             .onDelete { offsets in
-                deleteTasks(
-                    at: offsets,
-                    category: category
-                )
+                let rows = tasks(for: category)
+                deleteTasks(offsets.map { rows[$0] })
             }
 
             if addingCategory == category {
@@ -169,6 +167,17 @@ struct PlanView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Edit", systemImage: "pencil") {
+                        beginEditing(task)
+                    }
+                    Button("Copy to every day", systemImage: "calendar.badge.plus") {
+                        copyToEveryDay(task)
+                    }
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        deleteTasks([task])
+                    }
+                }
             }
         }
     }
@@ -291,21 +300,48 @@ struct PlanView: View {
         }
     }
 
+    // MARK: - Copy
+
+    private func copyToEveryDay(_ task: PlanTask) {
+        guard preparePlanMutation() else { return }
+
+        do {
+            try Self.insertMissingCopies(of: task, into: modelContext)
+            saveChanges()
+        } catch {
+            modelContext.rollback()
+            saveError = error.localizedDescription
+        }
+    }
+
+    static func insertMissingCopies(
+        of task: PlanTask,
+        into context: ModelContext
+    ) throws {
+        guard let category = TaskCategory(rawValue: task.category) else { return }
+        let plans = try context.fetch(FetchDescriptor<PlanTask>())
+
+        for day in 1...7 where day != task.weekday {
+            let rows = plans.filter {
+                $0.weekday == day && $0.category == task.category
+            }
+            guard !rows.contains(where: { $0.content == task.content }) else { continue }
+
+            context.insert(PlanTask(
+                weekday: day,
+                category: category,
+                content: task.content,
+                sortOrder: (rows.map(\.sortOrder).max() ?? -1) + 1
+            ))
+        }
+    }
+
     // MARK: - Delete
 
-    private func deleteTasks(
-        at offsets: IndexSet,
-        category: TaskCategory
-    ) {
-        guard preparePlanMutation() else {
-            return
-        }
-        
-        let filteredTasks = tasks(for: category)
+    private func deleteTasks(_ tasks: [PlanTask]) {
+        guard preparePlanMutation() else { return }
 
-        for index in offsets {
-            let task = filteredTasks[index]
-
+        for task in tasks {
             if editingTaskID == task.id {
                 cancelInput()
             }

@@ -77,6 +77,69 @@ struct DailyTaskServiceTests {
         )
     }
 
+    @Test("Copy fills each weekday once", arguments: 1...7, TaskCategory.allCases)
+    func copyWeek(day: Int, category: TaskCategory) throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        let source = PlanTask(weekday: day, category: category, content: "Read", sortOrder: 4)
+        context.insert(source)
+        try context.save()
+
+        for _ in 1...2 {
+            try PlanView.insertMissingCopies(of: source, into: context)
+            try context.save()
+        }
+
+        let plans = try context.fetch(FetchDescriptor<PlanTask>())
+        #expect(plans.count == 7)
+        #expect(Set(plans.map(\.weekday)) == Set(1...7))
+        #expect(Set(plans.map(\.id)).count == 7)
+        #expect(source.sortOrder == 4)
+        #expect(plans.allSatisfy { $0.content == "Read" && $0.category == category.rawValue })
+    }
+
+    @Test("Copy respects existing rows, today's snapshots and independent edits")
+    func copyAndSync() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        let source = try insertPlan(into: context)
+        let existing = try insertPlan(into: context, weekday: 2)
+        let other = try insertPlan(into: context, weekday: 3, content: "Run")
+        other.sortOrder = 5
+        context.insert(PlanTask(weekday: 3, category: .study, content: source.content, sortOrder: 9))
+        let service = DailyTaskService(modelContext: context)
+        try service.refresh(now: date(2026, 12, 7))
+        let today = date(2026, 12, 9)
+        try service.refresh(now: today)
+        let before = try fetchTasks(from: context)
+        let completed = try #require(before.first { $0.planTaskId == other.id })
+        completed.isCompleted = true
+        completed.completedAt = today
+        try context.save()
+
+        try PlanView.insertMissingCopies(of: source, into: context)
+        try service.refresh(now: today)
+        let plans = try context.fetch(FetchDescriptor<PlanTask>())
+        #expect(plans.count == 9)
+        #expect(plans.contains { $0.id == existing.id })
+        let copy = try #require(plans.first { $0.weekday == 3 && $0.sortOrder == 6 })
+        let after = try fetchTasks(from: context)
+        #expect(after.count == before.count + 1)
+        #expect(after.contains { $0.planTaskId == copy.id && $0.content == source.content })
+
+        copy.content = "Changed"
+        context.delete(try #require(plans.first { $0.weekday == 4 }))
+        try service.refresh(now: today)
+        let finalTasks = try fetchTasks(from: context)
+        #expect(finalTasks.contains { $0.planTaskId == copy.id && $0.content == "Changed" })
+        #expect(finalTasks.contains { $0.id == completed.id && $0.isCompleted && $0.completedAt == today })
+        #expect(finalTasks.contains { $0.planTaskId == source.id && $0.content == "Push-ups 20" })
+        #expect(source.content == "Push-ups 20")
+        let remaining = try context.fetch(FetchDescriptor<PlanTask>())
+        #expect(remaining.count == 8)
+        #expect(!remaining.contains { $0.weekday == 4 })
+    }
+
     // MARK: - 1. First Launch
 
     @Test("First launch generates today's tasks")
