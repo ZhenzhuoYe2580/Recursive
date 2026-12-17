@@ -35,6 +35,7 @@ struct TodayView: View {
     @State private var currentDate = Date()
     @State private var isAddingTodo = false
     @State private var todoDraft = ""
+    @State private var editorFrame = CGRect.zero
     @State private var saveError: String?
 
     @FocusState private var isTodoFocused: Bool
@@ -56,6 +57,11 @@ struct TodayView: View {
                 todoSection
             }
             .listStyle(.insetGrouped)
+            .cancelOnOutsideTap(
+                isEditing: isAddingTodo,
+                editorFrame: editorFrame,
+                cancel: cancelTodoInput
+            )
             .navigationTitle("Today")
             .onChange(
                 of: scenePhase,
@@ -291,6 +297,9 @@ struct TodayView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            editorFrame = $0
         }
         .onAppear {
             isTodoFocused = true

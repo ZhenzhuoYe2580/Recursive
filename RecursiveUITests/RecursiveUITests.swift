@@ -22,6 +22,38 @@ final class RecursiveUITests: XCTestCase {
         // Put teardown code here. This method is called after the invocation of each test method in the class.
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    @MainActor
+    func testInlineInputDismissal() {
+        let app = XCUIApplication()
+        app.launchArguments.append("-inMemoryUITests")
+        app.launch()
+
+        let field = app.textFields.firstMatch
+        func tapMargin() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.35)).tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 3))
+        }
+
+        app.buttons["Add to-do"].tap()
+        field.typeText("Discard")
+        tapMargin()
+        XCTAssertTrue(app.staticTexts["No to-dos"].exists)
+
+        app.tabBars.buttons["Plan"].tap()
+        let add = app.buttons["Add Study task"]
+        add.tap()
+        tapMargin()
+        add.tap()
+        field.typeText("Original\n")
+        app.buttons["Original"].tap()
+        field.tap()
+        field.typeText(" changed")
+        tapMargin()
+        XCTAssertTrue(app.buttons["Original"].exists)
+    }
+    #endif
+
     @MainActor
     func testExample() throws {
         // UI tests must launch the application that they test.

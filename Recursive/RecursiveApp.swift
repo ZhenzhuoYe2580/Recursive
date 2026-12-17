@@ -21,8 +21,17 @@ struct RecursiveApp: App {
                 DailyTask.self,
                 TodoTask.self,
                 AppState.self
-            ]
+            ],
+            inMemory: useInMemoryStore
         )
+    }
+
+    private var useInMemoryStore: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        ProcessInfo.processInfo.arguments.contains("-inMemoryUITests")
+        #else
+        false
+        #endif
     }
 }
 

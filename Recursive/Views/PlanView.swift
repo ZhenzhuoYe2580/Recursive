@@ -23,6 +23,7 @@ struct PlanView: View {
     @State private var addingCategory: TaskCategory?
     @State private var editingTaskID: UUID?
     @State private var draftContent = ""
+    @State private var editorFrame = CGRect.zero
     @State private var saveError: String?
 
     @FocusState private var isInputFocused: Bool
@@ -49,6 +50,12 @@ struct PlanView: View {
                 }
                 .listStyle(.insetGrouped)
             }
+            .contentShape(Rectangle())
+            .cancelOnOutsideTap(
+                isEditing: addingCategory != nil || editingTaskID != nil,
+                editorFrame: editorFrame,
+                cancel: cancelInput
+            )
             .navigationTitle("Plan")
             .alert(
                 "Unable to save",
@@ -210,6 +217,9 @@ struct PlanView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            editorFrame = $0
         }
         .onAppear {
             isInputFocused = true
