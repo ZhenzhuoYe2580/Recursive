@@ -5,30 +5,33 @@ struct ActivityRings: View {
     let career: Double?
     let fitness: Double?
 
+    var size: CGFloat = 30
+    var animated = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ZStack {
-            ring(study, category: .study, diameter: 30)
-            ring(career, category: .career, diameter: 22)
-            ring(fitness, category: .fitness, diameter: 14)
+            ring(study, category: .study, diameter: size)
+            ring(career, category: .career, diameter: size * 22 / 30)
+            ring(fitness, category: .fitness, diameter: size * 14 / 30)
         }
-        .frame(width: 30, height: 30)
+        .frame(width: size, height: size)
     }
 
     @ViewBuilder
     private func ring(_ progress: Double?, category: TaskCategory, diameter: CGFloat) -> some View {
         if let progress {
+            let lineWidth = size / 10
             ZStack {
-                Circle().stroke(category.color.opacity(0.18), lineWidth: 3)
-                if progress >= 1 {
-                    Circle().stroke(category.color, lineWidth: 3)
-                } else if progress > 0 {
-                    Circle()
-                        .trim(from: 0, to: progress)
-                        .stroke(category.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
+                Circle().stroke(category.color.opacity(0.18), lineWidth: lineWidth)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(category.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(animated && !reduceMotion ? .smooth(duration: 0.3) : nil, value: progress)
             }
-            .frame(width: diameter - 3, height: diameter - 3)
+            .frame(width: diameter - lineWidth, height: diameter - lineWidth)
         }
     }
 }

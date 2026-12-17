@@ -106,16 +106,37 @@ struct TodayView: View {
     // MARK: - Date Header
 
     private var dateHeader: some View {
-        Text(
-            currentDate.formatted(
-                .dateTime
-                    .weekday(.wide)
-                    .month(.wide)
-                    .day()
+        let progress = todayTasks.reduce(into: DailyProgress()) { result, task in
+            if let category = TaskCategory(rawValue: task.category) {
+                result.record(category, completed: task.isCompleted)
+            }
+        }
+
+        return HStack {
+            Text(
+                currentDate.formatted(
+                    .dateTime
+                        .weekday(.wide)
+                        .month(.wide)
+                        .day()
+                )
             )
-        )
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+
+            if TaskCategory.allCases.contains(where: { progress[$0] != nil }) {
+                Spacer()
+                ActivityRings(
+                    study: progress[.study],
+                    career: progress[.career],
+                    fitness: progress[.fitness],
+                    size: 80,
+                    animated: true
+                )
+                .id(Calendar.current.startOfDay(for: currentDate))
+                .accessibilityHidden(true)
+            }
+        }
         .listRowBackground(Color.clear)
         .listRowInsets(
             EdgeInsets(
