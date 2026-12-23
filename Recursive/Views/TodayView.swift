@@ -63,6 +63,9 @@ struct TodayView: View {
                 cancel: cancelTodoInput
             )
             .navigationTitle("Today")
+            .onAppear {
+                TaskCompletionFeedback.shared.prepare()
+            }
             .onChange(
                 of: scenePhase,
                 initial: true
@@ -228,7 +231,9 @@ struct TodayView: View {
             ? Date()
             : nil
 
-        _ = saveChanges()
+        if saveChanges(), task.isCompleted {
+            TaskCompletionFeedback.shared.play()
+        }
     }
 
     // MARK: - To-do Filtering
@@ -362,7 +367,9 @@ struct TodayView: View {
             ? Date()
             : nil
 
-        _ = saveChanges()
+        if saveChanges(), task.isCompleted {
+            TaskCompletionFeedback.shared.play()
+        }
     }
 
     // MARK: - Delete To-do
